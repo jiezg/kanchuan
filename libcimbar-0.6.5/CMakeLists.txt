@@ -35,7 +35,7 @@ if(DEFINED USE_WASM)  # wasm build needs OPENCV_DIR defined
 		${opencv_include_modules}
 	)
 elseif(DEFINED OPENCV_DIR)
-	# 手动指定 OpenCV 路径（用于 MinGW32 等无预编译包的环境）
+	# === kanchuan 扩展：MinGW32 等无预编译 OpenCV 包的环境，手动指定路径 ===
 	set(OpenCV_INCLUDE_DIRS "${OPENCV_DIR}/include")
 	if(OPENCV_STATIC)
 		file(GLOB OPENCV_LIBS "${OPENCV_DIR}/x64/mingw/staticlib/libopencv_*.a"
@@ -46,8 +46,6 @@ elseif(DEFINED OPENCV_DIR)
 		file(GLOB OPENCV_LIBS "${OPENCV_DIR}/x64/mingw/bin/*.dll" "${OPENCV_DIR}/x64/mingw/lib/*.dll.a")
 	endif()
 	include_directories(${OpenCV_INCLUDE_DIRS})
-	message(STATUS "OpenCV include: ${OpenCV_INCLUDE_DIRS}")
-	message(STATUS "OpenCV libs: ${OPENCV_LIBS}")
 else()  # if not wasm, go find opencv. 3 or 4 should both work
 	find_package(OpenCV REQUIRED)
 	include_directories(${OpenCV_INCLUDE_DIRS})
@@ -62,10 +60,30 @@ if(DEFINED BUILD_PORTABLE_LINUX)
 	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -static-libstdc++ -static-libgcc")
 endif()
 
+# === kanchuan 扩展：Windows DLL 构建 flags（静态链接 C++ 运行时以减少依赖） ===
 if(DEFINED BUILD_DLL AND MINGW)
-	# MinGW32 DLL 构建：静态链接 C++ 运行时以减少依赖
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libstdc++ -static-libgcc")
 	set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++ -static-libgcc")
+endif()
+
+# === kanchuan 扩展：Linux .so 构建 flags + Qt5 前缀 ===
+if(DEFINED BUILD_LINUX_SO)
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(OPENCV4 REQUIRED opencv4)
+	link_directories(${OPENCV4_STATIC_LIBRARY_DIRS})
+	# OpenCV 4.x 头文件路径：pkg-config 返回 -I/opt/opencv/include/opencv4
+	# 代码用 #include <opencv2/opencv.hpp>，需要此包含路径
+	include_directories(${OPENCV4_INCLUDE_DIRS})
+	# 强制设置 OPENCV_LIBS：覆盖 OPENCV_DIR 分支可能设置的空值
+	set(OPENCV_LIBS ${OPENCV4_LIBRARIES} ${OPENCV4_STATIC_LIBRARIES})
+	# .so 内部静态链接 libstdc++/libgcc，仅动态依赖 glibc
+	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -static-libstdc++ -static-libgcc")
+	# 启用位置无关代码（.so 必须）
+	set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+	# Qt5 安装前缀（构建环境 /opt/qt5），可通过命令行覆盖
+	if(NOT DEFINED CMAKE_PREFIX_PATH)
+		set(CMAKE_PREFIX_PATH "/opt/qt5" CACHE PATH "Qt5 install prefix")
+	endif()
 endif()
 
 if(NOT DEFINED OPENCV_LIBS)
@@ -84,10 +102,12 @@ set (PROJECTS
 	src/lib/bit_file
 	src/lib/chromatic_adaptation
 	src/lib/cimb_translator
+	src/lib/cimbar_js
 	src/lib/compression
 	src/lib/encoder
 	src/lib/extractor
 	src/lib/fountain
+	src/lib/gui
 	src/lib/image_hash
 	src/lib/serialize
 	src/lib/util
@@ -101,17 +121,13 @@ set (PROJECTS
 	src/third_party_lib/zstd
 )
 
-if(DEFINED BUILD_DLL)
-	list(APPEND PROJECTS src/lib/cimbar_dll)
-	set(DISABLE_TESTS true)
-else()
-	list(APPEND PROJECTS
-		src/lib/cimbar_js
-		src/lib/gui
-	)
+# === kanchuan 扩展：移植构建跳过 cimbar_js（依赖 emscripten/GLFW，移植环境无此库） ===
+# gui 是 INTERFACE 库（仅头文件），无副作用，保留不影响
+if(DEFINED KANCHUAN_BUILD)
+	list(REMOVE_ITEM PROJECTS src/lib/cimbar_js)
 endif()
 
-if(NOT DEFINED USE_WASM AND NOT DEFINED BUILD_DLL)
+if(NOT DEFINED USE_WASM AND NOT DEFINED KANCHUAN_BUILD)
 set(PROJECTS
 	${PROJECTS}
 
@@ -133,4 +149,9 @@ foreach(proj ${PROJECTS})
 	add_subdirectory(${proj} build/${proj})
 endforeach()
 
-
+# === kanchuan 扩展点：添加外部的 cimbar_dll / gui_qt ===
+# 此扩展点在原项目 lib target 创建之后，cimbar_dll 可正常链接 cimb_translator 等
+# 用法：cmake -DKANCHUAN_BUILD=ON -DKANCHUAN_EXT_FILE=/path/to/kanchuan_ext.cmake ...
+if(DEFINED KANCHUAN_EXT_FILE)
+	include(${KANCHUAN_EXT_FILE})
+endif()

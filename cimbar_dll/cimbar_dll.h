@@ -4,10 +4,19 @@
 
 #include <stdint.h>
 
+// 跨平台导出宏：Windows 用 __declspec，Linux 用 visibility 属性
 #ifdef CIMBAR_DLL_EXPORTS
-#define CIMBAR_API __declspec(dllexport)
+#  ifdef _WIN32
+#    define CIMBAR_API __declspec(dllexport)
+#  else
+#    define CIMBAR_API __attribute__((visibility("default")))
+#  endif
 #else
-#define CIMBAR_API __declspec(dllimport)
+#  ifdef _WIN32
+#    define CIMBAR_API __declspec(dllimport)
+#  else
+#    define CIMBAR_API
+#  endif
 #endif
 
 #ifdef __cplusplus
@@ -98,8 +107,13 @@ CIMBAR_API int cimbar_encode_get_info(int* recommended, int* current, int* block
  * when it is no longer needed. GdipCreateBitmapFromHBITMAP will copy the data,
  * so the HBITMAP can be deleted immediately after creating a gdip.bitmap.
  * Returns: HBITMAP handle, or NULL on error
+ *
+ * 注意：HBITMAP 接口仅 Windows 提供（供 aardio/GDI+ 使用）。
+ *       Linux/Qt 端请用 cimbar_encode_copy_frame_bgra() 获取裸 BGRA buffer。
  */
+#ifdef _WIN32
 CIMBAR_API void* cimbar_encode_create_hbitmap();
+#endif
 
 /* Cleanup encoding state and release resources. */
 CIMBAR_API void cimbar_encode_cleanup();
@@ -205,18 +219,36 @@ CIMBAR_API int cimbar_decode_get_num_done();
 CIMBAR_API int cimbar_decode_get_scan_result();
 
 /* ===== Camera API ===== */
+/* 摄像头 API：
+ *   Windows 端用 Media Foundation，帧输出为 HBITMAP（供 aardio GDI+ 使用）。
+ *   Linux 端用 OpenCV V4L2，帧输出为裸 BGRA buffer（供 Qt QImage 使用）。
+ *   跨平台部分：cimbar_cam_open / cimbar_cam_close / cimbar_cam_get_width/height
+ */
 
-/* Open a camera device using Media Foundation.
+/* Open a camera device.
+ * Windows: 使用 Media Foundation。
+ * Linux:   使用 OpenCV VideoCapture (V4L2 后端)。
  * index: camera device index (0 = default camera)
  * Returns: 0 on success, negative on error
  */
 CIMBAR_API int cimbar_cam_open(int index);
 
+#ifdef _WIN32
 /* Grab a frame from the camera and return as HBITMAP (32-bit BGRA DIB Section).
  * The caller is responsible for calling DeleteObject() on the returned HBITMAP.
  * Returns: HBITMAP handle, or NULL on error
  */
 CIMBAR_API void* cimbar_cam_grab_hbitmap();
+#endif
+
+/* Grab a frame from the camera into a caller-provided BGRA buffer (32-bit).
+ * 跨平台接口，推荐 Linux/Qt 端使用。
+ * 每像素 4 字节：Blue, Green, Red, Alpha(0xFF)
+ * buffer: 目标缓冲区（size >= width * height * 4）
+ * bufsize: 目标缓冲区大小
+ * Returns: 写入字节数，或负数表示错误
+ */
+CIMBAR_API int cimbar_cam_grab_bgra(unsigned char* buffer, int bufsize);
 
 /* Close the camera and release resources. */
 CIMBAR_API void cimbar_cam_close();

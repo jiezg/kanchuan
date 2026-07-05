@@ -1,10 +1,25 @@
 # IDE 工作文件
 .trae/
+.vscode/
+.idea/
 
-# aardio 编译/发布产物
-.build/
-dist/
-
-# 构建相关（不同步到仓库）
+# CMake 构建产物（仅排除构建输出目录，不排除 build-linux/build-windows 等源码目录）
 build/
+CMakeFiles/
+CMakeCache.txt
+CTestTestfile.cmake
+cmake_install.cmake
+Makefile
+
+# Windows MinGW 构建输出
+windows/build-windows/build-mingw32/
+
+# 预编译产物（不入库，从 release 下载）
+windows/build-dll/
+windows/dist/
+linux/dist/
+
+# OpenCV 大型依赖（不入库，单独下载）
+opencv-build/
+opencv-dist/
 

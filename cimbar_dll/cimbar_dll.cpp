@@ -15,10 +15,6 @@
 #include "util/Timer.h"
 
 #include <opencv2/opencv.hpp>
-#include <windows.h>
-#include <mfapi.h>
-#include <mfidl.h>
-#include <mfreadwrite.h>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -26,33 +22,57 @@
 #include <unordered_map>
 #include <sstream>
 #include <cstdio>
+#include <cstring>
 #include <cpuid.h>
 
+#ifdef _WIN32
+// Windows 专属：Media Foundation 摄像头 + GDI HBITMAP + UTF-8 路径转换
+#include <windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#endif
+
 /* ===== DLL 诊断日志宏 ===== */
-// 使用 OutputDebugStringA 输出日志，不依赖文件 I/O
-// 可用 DebugView (Sysinternals) 等工具在目标系统上实时查看
+// Windows: OutputDebugStringA，可用 DebugView (Sysinternals) 实时查看
+// Linux:   fprintf(stderr)，可直接在终端查看
 #define DLL_LOG(fmt, ...) do { \
 	char _dll_log_buf[512]; \
 	snprintf(_dll_log_buf, sizeof(_dll_log_buf), "[CIMBAR_DLL] " fmt "\n", ##__VA_ARGS__); \
-	OutputDebugStringA(_dll_log_buf); \
+	IF_WIN32_LOG(_dll_log_buf); \
 } while(0)
 
-/* ===== Unicode Path Helper ===== */
-// Windows std::ifstream doesn't support UTF-8 paths.
-// Convert UTF-8 to wide string and use std::filesystem::path.
-static std::wstring utf8_to_wide(const std::string& str) {
-	if (str.empty()) return std::wstring();
-	int size = MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, nullptr, 0);
-	if (size <= 0) return std::wstring();
-	std::wstring result(size - 1, 0);
-	MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, &result[0], size);
-	return result;
-}
+// 逐帧/高频日志：默认不输出，避免 Linux 终端被刷屏。
+// 调试时在 cmake 加 -DCIMBAR_DLL_VERBOSE_LOG=ON 重新编译即可恢复。
+#ifdef CIMBAR_DLL_VERBOSE_LOG
+#  define DLL_LOG_VERBOSE(fmt, ...) DLL_LOG(fmt, ##__VA_ARGS__)
+#else
+#  define DLL_LOG_VERBOSE(fmt, ...) do {} while(0)
+#endif
 
+#ifdef _WIN32
+#define IF_WIN32_LOG(msg) OutputDebugStringA(msg)
+#else
+#define IF_WIN32_LOG(msg) fprintf(stderr, "%s", (msg))
+#endif
+
+/* ===== Unicode Path Helper ===== */
+// Windows std::ifstream 不支持 UTF-8 路径，需转宽字符 + std::filesystem::path。
+// Linux 原生支持 UTF-8，直接 std::ifstream(filename)。
 static std::ifstream open_file_unicode(const char* filename, std::ios_base::openmode mode) {
-	std::wstring wpath = utf8_to_wide(filename);
+#ifdef _WIN32
+	// Windows: UTF-8 -> wide string -> filesystem::path
+	if (!filename) return std::ifstream();
+	int size = MultiByteToWideChar(CP_UTF8, 0, filename, -1, nullptr, 0);
+	if (size <= 0) return std::ifstream();
+	std::wstring wpath(size - 1, 0);
+	MultiByteToWideChar(CP_UTF8, 0, filename, -1, &wpath[0], size);
 	std::filesystem::path fspath(wpath);
 	return std::ifstream(fspath, mode);
+#else
+	// Linux: 原生 UTF-8 支持
+	return std::ifstream(filename, mode);
+#endif
 }
 
 /* ===== Encoding State ===== */
@@ -174,7 +194,7 @@ namespace decode {
 
 extern "C" {
 
-int cimbar_encode_file(const char* filename, int mode_val, int compression)
+CIMBAR_API int cimbar_encode_file(const char* filename, int mode_val, int compression)
 {
 	DLL_LOG("encode_file ENTER: filename=%s, mode=%d, compression=%d",
 		filename ? filename : "(null)", mode_val, compression);
@@ -266,14 +286,14 @@ int cimbar_encode_file(const char* filename, int mode_val, int compression)
 	}
 }
 
-int cimbar_encode_buffer(const unsigned char* data, int size,
+CIMBAR_API int cimbar_encode_buffer(const unsigned char* data, int size,
                          const char* filename, int mode_val, int compression)
 {
 	// 向后兼容：不指定 encode_id，使用内部默认值
 	return cimbar_encode_buffer_ex(data, size, filename, mode_val, compression, -1);
 }
 
-int cimbar_encode_buffer_ex(const unsigned char* data, int size,
+CIMBAR_API int cimbar_encode_buffer_ex(const unsigned char* data, int size,
                             const char* filename, int mode_val, int compression,
                             int encode_id)
 {
@@ -355,9 +375,9 @@ int cimbar_encode_buffer_ex(const unsigned char* data, int size,
 	}
 }
 
-int cimbar_encode_next_frame()
+CIMBAR_API int cimbar_encode_next_frame()
 {
-	DLL_LOG("encode_next_frame ENTER");
+	DLL_LOG_VERBOSE("encode_next_frame ENTER");
 	try {
 		if (!encode::fes) {
 			DLL_LOG("encode_next_frame: no fes");
@@ -371,13 +391,13 @@ int cimbar_encode_next_frame()
 			encode::frameCount = 0;
 		}
 
-		DLL_LOG("encode_next_frame: creating Encoder");
+		DLL_LOG_VERBOSE("encode_next_frame: creating Encoder");
 		Encoder enc;
 		enc.set_encode_id(encode::encodeId);
 
-		DLL_LOG("encode_next_frame: calling encode_next");
+		DLL_LOG_VERBOSE("encode_next_frame: calling encode_next");
 		encode::nextFrame = enc.encode_next(*encode::fes);
-		DLL_LOG("encode_next_frame: encode_next returned, hasFrame=%d", encode::nextFrame.has_value());
+		DLL_LOG_VERBOSE("encode_next_frame: encode_next returned, hasFrame=%d", encode::nextFrame.has_value());
 		return ++encode::frameCount;
 	}
 	catch (const std::exception& e) {
@@ -390,28 +410,28 @@ int cimbar_encode_next_frame()
 	}
 }
 
-int cimbar_encode_get_frame_width()
+CIMBAR_API int cimbar_encode_get_frame_width()
 {
 	if (!encode::nextFrame || encode::nextFrame->cols == 0)
 		return -1;
 	return encode::nextFrame->cols;
 }
 
-int cimbar_encode_get_frame_height()
+CIMBAR_API int cimbar_encode_get_frame_height()
 {
 	if (!encode::nextFrame || encode::nextFrame->rows == 0)
 		return -1;
 	return encode::nextFrame->rows;
 }
 
-int cimbar_encode_get_frame_size()
+CIMBAR_API int cimbar_encode_get_frame_size()
 {
 	if (!encode::nextFrame || encode::nextFrame->cols == 0 || encode::nextFrame->rows == 0)
 		return -1;
 	return encode::nextFrame->cols * encode::nextFrame->rows * encode::nextFrame->channels();
 }
 
-int cimbar_encode_copy_frame(unsigned char* buffer, int bufsize)
+CIMBAR_API int cimbar_encode_copy_frame(unsigned char* buffer, int bufsize)
 {
 	if (!encode::nextFrame || encode::nextFrame->cols == 0 || encode::nextFrame->rows == 0)
 		return -1;
@@ -442,7 +462,7 @@ int cimbar_encode_copy_frame(unsigned char* buffer, int bufsize)
 	return dataSize;
 }
 
-int cimbar_encode_copy_frame_bgra(unsigned char* buffer, int bufsize)
+CIMBAR_API int cimbar_encode_copy_frame_bgra(unsigned char* buffer, int bufsize)
 {
 	if (!encode::nextFrame || encode::nextFrame->cols == 0 || encode::nextFrame->rows == 0)
 		return -1;
@@ -485,7 +505,10 @@ int cimbar_encode_copy_frame_bgra(unsigned char* buffer, int bufsize)
 	return bgraSize;
 }
 
-void* cimbar_encode_create_hbitmap()
+// HBITMAP 接口仅 Windows 提供（供 aardio/GDI+ 使用）
+// Linux/Qt 端使用 cimbar_encode_copy_frame_bgra() 获取裸 BGRA buffer
+#ifdef _WIN32
+CIMBAR_API void* cimbar_encode_create_hbitmap()
 {
 	try {
 		if (!encode::nextFrame || encode::nextFrame->cols == 0 || encode::nextFrame->rows == 0)
@@ -550,8 +573,9 @@ void* cimbar_encode_create_hbitmap()
 		return NULL;
 	}
 }
+#endif // _WIN32
 
-void cimbar_encode_cleanup()
+CIMBAR_API void cimbar_encode_cleanup()
 {
 	encode::fes.reset();
 	encode::nextFrame.reset();
@@ -596,7 +620,7 @@ CIMBAR_API int cimbar_encode_restore_stream(int encode_id)
 	return 0;
 }
 
-int cimbar_encode_get_info(int* recommended, int* current, int* blocks_required, int* blocks_generated)
+CIMBAR_API int cimbar_encode_get_info(int* recommended, int* current, int* blocks_required, int* blocks_generated)
 {
 	try {
 		if (!encode::fes)
@@ -627,7 +651,7 @@ int cimbar_encode_get_info(int* recommended, int* current, int* blocks_required,
 
 /* ===== Decoding API Implementation ===== */
 
-int cimbar_decode_configure(int mode_val)
+CIMBAR_API int cimbar_decode_configure(int mode_val)
 {
 	if (mode_val <= 0)
 		mode_val = 68;
@@ -643,15 +667,15 @@ int cimbar_decode_configure(int mode_val)
 	return 0;
 }
 
-int cimbar_decode_get_bufsize()
+CIMBAR_API int cimbar_decode_get_bufsize()
 {
 	return decode::fountain_chunks_per_frame() * decode::fountain_chunk_size();
 }
 
-int cimbar_decode_scan_extract(const unsigned char* imgdata, int imgw, int imgh, int format,
+CIMBAR_API int cimbar_decode_scan_extract(const unsigned char* imgdata, int imgw, int imgh, int format,
                                unsigned char* bufspace, int bufsize)
 {
-	DLL_LOG("decode_scan_extract ENTER: %dx%d, format=%d", imgw, imgh, format);
+	DLL_LOG_VERBOSE("decode_scan_extract ENTER: %dx%d, format=%d", imgw, imgh, format);
 	try {
 		if (format <= 0)
 			format = 3;
@@ -681,7 +705,7 @@ int cimbar_decode_scan_extract(const unsigned char* imgdata, int imgw, int imgh,
 
 		dec.decode_fountain(img, ebw, shouldPreprocess);
 		int result = ebw.buffers_in_use() * chunkSize;
-		DLL_LOG("decode_scan_extract: result=%d", result);
+		DLL_LOG_VERBOSE("decode_scan_extract: result=%d", result);
 		return result;
 	}
 	catch (const std::exception& e) {
@@ -694,7 +718,7 @@ int cimbar_decode_scan_extract(const unsigned char* imgdata, int imgw, int imgh,
 	}
 }
 
-int64_t cimbar_decode_fountain(const unsigned char* buffer, int size)
+CIMBAR_API int64_t cimbar_decode_fountain(const unsigned char* buffer, int size)
 {
 	try {
 		unsigned chunkSize = decode::fountain_chunk_size();
@@ -729,14 +753,18 @@ int64_t cimbar_decode_fountain(const unsigned char* buffer, int size)
 	}
 }
 
-unsigned cimbar_decode_get_filesize(uint32_t id)
+CIMBAR_API unsigned cimbar_decode_get_filesize(uint32_t id)
 {
 	FountainMetadata md(id);
 	return md.file_size();
 }
 
-int cimbar_decode_get_filename(uint32_t id, char* filename, int fnsize)
+CIMBAR_API int cimbar_decode_get_filename(uint32_t id, char* filename, int fnsize)
 {
+	// C6 修复：参数校验，避免 NULL 指针和负数 fnsize
+	if (!filename || fnsize <= 0)
+		return -1;
+
 	int res = decode::recover_contents(id);
 	if (res < 0)
 		return res;
@@ -750,18 +778,20 @@ int cimbar_decode_get_filename(uint32_t id, char* filename, int fnsize)
 	if (fn.empty())
 		return 0;
 
-	if (fnsize < (int)fn.size())
-		fn.resize(fnsize);
+	// C6 修复：留 1 字节给 null 终止符，避免调用方按 C 字符串读取时越界
+	if ((int)fn.size() >= fnsize)
+		fn.resize(fnsize - 1);
 	std::copy(fn.begin(), fn.end(), filename);
+	filename[fn.size()] = '\0';  // 显式写入 null 终止符
 	return fn.size();
 }
 
-int cimbar_decode_get_decompress_bufsize()
+CIMBAR_API int cimbar_decode_get_decompress_bufsize()
 {
 	return ZSTD_DStreamOutSize();
 }
 
-int cimbar_decode_decompress_read(uint32_t id, unsigned char* buffer, int size)
+CIMBAR_API int cimbar_decode_decompress_read(uint32_t id, unsigned char* buffer, int size)
 {
 	int res = decode::recover_contents(id);
 	if (res < 0)
@@ -793,7 +823,7 @@ int cimbar_decode_decompress_read(uint32_t id, unsigned char* buffer, int size)
 	return size;
 }
 
-void cimbar_decode_cleanup()
+CIMBAR_API void cimbar_decode_cleanup()
 {
 	decode::sink.reset();
 	decode::dec.reset();
@@ -801,7 +831,7 @@ void cimbar_decode_cleanup()
 	decode::decId = 0;
 }
 
-int64_t cimbar_decode_image(const char* img_path, int mode_val)
+CIMBAR_API int64_t cimbar_decode_image(const char* img_path, int mode_val)
 {
 	DLL_LOG("decode_image ENTER: path=%s, mode=%d", img_path ? img_path : "(null)", mode_val);
 	try {
@@ -812,9 +842,19 @@ int64_t cimbar_decode_image(const char* img_path, int mode_val)
 		if (mode_val > 0)
 			cimbar_decode_configure(mode_val);
 
-		// Read image with Unicode path support
-		std::wstring wpath = utf8_to_wide(img_path);
-		FILE* fp = _wfopen(wpath.c_str(), L"rb");
+		// 读取图像文件：Windows 需 _wfopen 支持 UTF-8 路径，Linux 原生支持 UTF-8
+#ifdef _WIN32
+		auto wpath_open = [](const char* p) -> FILE* {
+			int size = MultiByteToWideChar(CP_UTF8, 0, p, -1, nullptr, 0);
+			if (size <= 0) return nullptr;
+			std::wstring wpath(size - 1, 0);
+			MultiByteToWideChar(CP_UTF8, 0, p, -1, &wpath[0], size);
+			return _wfopen(wpath.c_str(), L"rb");
+		};
+		FILE* fp = wpath_open(img_path);
+#else
+		FILE* fp = fopen(img_path, "rb");
+#endif
 		if (!fp) return -2;
 
 		fseek(fp, 0, SEEK_END);
@@ -853,13 +893,13 @@ int64_t cimbar_decode_image(const char* img_path, int mode_val)
 	}
 }
 
-int cimbar_decode_get_num_streams()
+CIMBAR_API int cimbar_decode_get_num_streams()
 {
 	if (!decode::sink) return 0;
 	return decode::sink->num_streams();
 }
 
-int cimbar_decode_get_stream_progress(int stream_idx)
+CIMBAR_API int cimbar_decode_get_stream_progress(int stream_idx)
 {
 	if (!decode::sink) return 0;
 	auto progress = decode::sink->get_progress();
@@ -868,27 +908,33 @@ int cimbar_decode_get_stream_progress(int stream_idx)
 	return (int)(progress[stream_idx] * 100);
 }
 
-int cimbar_decode_get_num_done()
+CIMBAR_API int cimbar_decode_get_num_done()
 {
 	if (!decode::sink) return 0;
 	return decode::sink->num_done();
 }
 
-int cimbar_decode_get_scan_result()
+CIMBAR_API int cimbar_decode_get_scan_result()
 {
 	return decode::lastScanResult;
 }
 
 /* ===== Camera API Implementation ===== */
+/* 摄像头实现：
+ *   Windows: Media Foundation (IMFSourceReader)
+ *   Linux:   OpenCV VideoCapture (V4L2 后端)
+ */
 
 namespace camera {
-	IMFSourceReader* pReader = nullptr;
-	IMFMediaSource* pSource = nullptr;
 	int camWidth = 0;
 	int camHeight = 0;
 	bool isOpen = false;
 
-	// 释放所有摄像头资源并关闭 Media Foundation
+#ifdef _WIN32
+	// Windows: Media Foundation 句柄
+	IMFSourceReader* pReader = nullptr;
+	IMFMediaSource* pSource = nullptr;
+
 	void cleanup()
 	{
 		if (pReader) { pReader->Release(); pReader = nullptr; }
@@ -898,14 +944,28 @@ namespace camera {
 		isOpen = false;
 		MFShutdown();
 	}
+#else
+	// Linux: OpenCV VideoCapture，V4L2 后端
+	cv::VideoCapture cap;
+
+	void cleanup()
+	{
+		if (cap.isOpened()) cap.release();
+		camWidth = 0;
+		camHeight = 0;
+		isOpen = false;
+	}
+#endif
 }
 
-int cimbar_cam_open(int index)
+CIMBAR_API int cimbar_cam_open(int index)
 {
 	DLL_LOG("cam_open ENTER: index=%d", index);
 	try {
 		if (camera::isOpen) cimbar_cam_close();
 
+#ifdef _WIN32
+	// ===== Windows: Media Foundation 实现 =====
 	// 初始化 Media Foundation
 	HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
 	if (FAILED(hr)) return -1;
@@ -1010,6 +1070,30 @@ int cimbar_cam_open(int index)
 	camera::isOpen = true;
 	DLL_LOG("cam_open: SUCCESS %dx%d", camera::camWidth, camera::camHeight);
 	return 0;
+#else
+	// ===== Linux: OpenCV VideoCapture (V4L2 后端) =====
+	if (!camera::cap.open(index)) {
+		DLL_LOG("cam_open: VideoCapture.open(%d) FAILED", index);
+		return -4;
+	}
+	// 设置采集分辨率偏好（cimbar 解码需足够清晰度）
+	camera::cap.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
+	camera::cap.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
+	camera::camWidth = (int)camera::cap.get(cv::CAP_PROP_FRAME_WIDTH);
+	camera::camHeight = (int)camera::cap.get(cv::CAP_PROP_FRAME_HEIGHT);
+	// 某些 V4L2 设备需先 read 一帧才能获取真实分辨率
+	if (camera::camWidth <= 0 || camera::camHeight <= 0) {
+		cv::Mat tmp;
+		camera::cap.read(tmp);
+		if (!tmp.empty()) {
+			camera::camWidth = tmp.cols;
+			camera::camHeight = tmp.rows;
+		}
+	}
+	camera::isOpen = true;
+	DLL_LOG("cam_open: SUCCESS %dx%d", camera::camWidth, camera::camHeight);
+	return 0;
+#endif
 	}
 	catch (const std::exception& e) {
 		DLL_LOG("cam_open EXCEPTION: %s", e.what());
@@ -1021,7 +1105,9 @@ int cimbar_cam_open(int index)
 	}
 }
 
-void* cimbar_cam_grab_hbitmap()
+// HBITMAP 接口仅 Windows 提供（供 aardio/GDI+ 使用）
+#ifdef _WIN32
+CIMBAR_API void* cimbar_cam_grab_hbitmap()
 {
 	try {
 		if (!camera::isOpen || !camera::pReader) return NULL;
@@ -1126,20 +1212,92 @@ void* cimbar_cam_grab_hbitmap()
 		return NULL;
 	}
 }
+#endif // _WIN32
 
-void cimbar_cam_close()
+/* Grab a frame from the camera into a caller-provided BGRA buffer (32-bit).
+ * 跨平台接口：推荐 Linux/Qt 端使用。
+ *   Windows: 复用 grab_hbitmap，从 HBITMAP 复制 BGRA 到 buffer。
+ *   Linux:   OpenCV VideoCapture 读帧，BGR->BGRA。
+ * Returns: 写入字节数，或负数表示错误
+ */
+CIMBAR_API int cimbar_cam_grab_bgra(unsigned char* buffer, int bufsize)
+{
+	if (!camera::isOpen) return -1;
+	int w = camera::camWidth;
+	int h = camera::camHeight;
+	if (w <= 0 || h <= 0) return -2;
+	if (bufsize < w * h * 4) return -3;
+
+#ifdef _WIN32
+	// Windows: 复用 grab_hbitmap 获取 HBITMAP，再用 GetDIBits 复制到 buffer
+	HBITMAP hBmp = (HBITMAP)cimbar_cam_grab_hbitmap();
+	if (!hBmp) return -4;
+
+	BITMAPINFO bmi = {};
+	bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+	bmi.bmiHeader.biWidth = w;
+	bmi.bmiHeader.biHeight = -h; // 自顶向下
+	bmi.bmiHeader.biPlanes = 1;
+	bmi.bmiHeader.biBitCount = 32;
+	bmi.bmiHeader.biCompression = BI_RGB;
+
+	HDC hdc = GetDC(NULL);
+	int rows = GetDIBits(hdc, hBmp, 0, h, buffer, &bmi, DIB_RGB_COLORS);
+	ReleaseDC(NULL, hdc);
+	DeleteObject(hBmp);
+
+	if (rows <= 0) return -5;
+	// 确保 Alpha=0xFF（MF RGB32 的 Alpha 通道可能为 0）
+	for (int i = 0; i < w * h; ++i) buffer[i * 4 + 3] = 0xFF;
+	return w * h * 4;
+#else
+	// Linux: OpenCV VideoCapture 读帧
+	if (!camera::cap.isOpened()) return -4;
+
+	cv::Mat frame;
+	if (!camera::cap.read(frame) || frame.empty()) return -5;
+
+	// 某些摄像头忽略 set，实际帧尺寸可能不同，更新缓存
+	if (frame.cols != w || frame.rows != h) {
+		camera::camWidth = frame.cols;
+		camera::camHeight = frame.rows;
+		w = frame.cols;
+		h = frame.rows;
+		if (bufsize < w * h * 4) return -3;
+	}
+
+	// OpenCV 默认 BGR，转 BGRA
+	cv::Mat bgra;
+	cv::cvtColor(frame, bgra, cv::COLOR_BGR2BGRA);
+	// Alpha 通道设为 0xFF
+	for (int r = 0; r < h; ++r) {
+		uchar* p = bgra.ptr<uchar>(r);
+		for (int c = 0; c < w; ++c) p[c * 4 + 3] = 0xFF;
+	}
+
+	if (bgra.isContinuous())
+		std::memcpy(buffer, bgra.data, (size_t)w * h * 4);
+	else {
+		for (int r = 0; r < h; ++r)
+			std::memcpy(buffer + (size_t)r * w * 4, bgra.ptr<uchar>(r), (size_t)w * 4);
+	}
+	return w * h * 4;
+#endif
+}
+
+CIMBAR_API void cimbar_cam_close()
 {
 	if (camera::isOpen) {
 		camera::cleanup();
 	}
 }
 
-int cimbar_cam_get_width()
+CIMBAR_API int cimbar_cam_get_width()
 {
 	return camera::camWidth;
 }
 
-int cimbar_cam_get_height()
+CIMBAR_API int cimbar_cam_get_height()
 {
 	return camera::camHeight;
 }
