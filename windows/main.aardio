@@ -31,7 +31,7 @@ if(_ARGV && _ARGV.debug){
 		if(fsize > 5*1024*1024) string.save(logPath, "");
 	}
 	debugLog = fsys.log(logPath);
-	dlog("INIT", "=== 看穿 v0.9.9 诊断日志启动 ===");
+	dlog("INIT", "=== 看穿 诊断日志启动 ===");
 	// 用 web.json.stringify 替代 util.table.tostring（避免未 import 的库）
 	dlog("INIT", "命令行参数: %s", ..web.json.stringify(_ARGV, true));
 	dlog("INIT", "EXE路径: %s", io._exepath);
@@ -1196,6 +1196,19 @@ showSettingsDialog = function(){
 	win.loopMessage();
 };
 
+// 关于对话框：显示动态库版本 + 界面功能版本
+showAboutDialog = function(){
+	import fsys.version;
+	// 动态库版本：调用 cimbar_get_version() API
+	var dllVer = cimbar.getVersion();
+	// 界面功能版本：读取 exe 的 FileVersion
+	var v = fsys.version.getInfo(io._exepath).fileVersion;
+	var uiVer = tostring(v, "%d.%d.%1d");
+	// 弹出对话框
+	var msg = "动态库版本 v" ++ dllVer ++ '\r\n' ++ "界面功能版本 v" ++ uiVer;
+	win.msgbox(msg, "关于 看穿", 0x40 /*_MB_ICONINFORMATION*/, mainForm.hwnd);
+};
+
 startDecoding = function(){
 	stopAll();
 
@@ -1384,7 +1397,7 @@ stopAll = function(){
 	appState.mirrorFlip = false;
 	appState.camZoom = 1.0;
 	mainForm.progress.pos = 0;  // 重置进度条
-	mainForm.staticEncode.text = "试试拖放一个小文件!";
+	mainForm.staticEncode.text = "试试拖放一个文件!";
 	mainForm.staticDecode.text = "";
 	drawCanvas();
 	mainForm.invalidate(,1);  // 擦除 mainForm 上的锚点残影
@@ -1466,6 +1479,10 @@ mainForm.button.oncommand = function(id, event){
 				appState.testArmed = true;
 				mainForm.staticEncode.text = "测试待命：请打开文件或划区截图开始编码";
 			}
+		}};
+		{ /*分隔线*/ };
+		{ "关于…"; function(id){
+			showAboutDialog();
 		}};
 	});
 	menu.popup();

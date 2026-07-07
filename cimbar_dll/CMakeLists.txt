@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(cimbar_dll)
+project(cimbar_dll VERSION 1.0.0)
 
 set(SOURCES
 	cimbar_dll.h
@@ -19,6 +19,11 @@ elseif(DEFINED BUILD_LINUX_SO)
     target_compile_definitions(cimbar_dll PRIVATE CIMBAR_DLL_EXPORTS)
     # 隐藏非导出符号，仅 CIMBAR_DLL_API 标记的函数对外可见
     target_compile_options(cimbar_dll PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+    # 禁用 LTO：原项目全局启用了 INTERPROCEDURAL_OPTIMIZATION，会导致 SO 内部未被调用的
+    # 导出函数（如 cimbar_get_version）在链接时被优化移除，动态符号表中找不到
+    set_target_properties(cimbar_dll PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
+    target_compile_options(cimbar_dll PRIVATE -fno-lto)
+    target_link_options(cimbar_dll PRIVATE -fno-lto)
 else()
     message(FATAL_ERROR "cimbar_dll requires either WIN32 (BUILD_DLL) or BUILD_LINUX_SO. "
                         "Static library build (BUILD_LINUX_QT) has been removed.")

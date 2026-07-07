@@ -145,21 +145,24 @@ void MainWindow::buildUi()
     _modeCombo->setCurrentIndex(0);  // 默认 B
     auto* btnSettings = new QPushButton(QStringLiteral("设置"), central);
     _camBtn = new QPushButton(QStringLiteral("摄像头"), central);
+    auto* btnAbout = new QPushButton(QStringLiteral("关于"), central);
 
     topBar->addWidget(btnOpen);
     topBar->addWidget(btnShot);
     topBar->addStretch();
     topBar->addWidget(btnDecode);
+    topBar->addWidget(_camBtn);      // 摄像头移到图像解码后
     topBar->addStretch();
     topBar->addWidget(_modeCombo);
     topBar->addWidget(btnSettings);
-    topBar->addWidget(_camBtn);
+    topBar->addWidget(btnAbout);     // 关于按钮在设置后
 
     connect(btnOpen, &QPushButton::clicked, this, &MainWindow::onOpenFile);
     connect(btnShot, &QPushButton::clicked, this, &MainWindow::onScreenshot);
     connect(btnDecode, &QPushButton::clicked, this, &MainWindow::onDecodeImage);
     connect(btnSettings, &QPushButton::clicked, this, &MainWindow::onSettings);
     connect(_camBtn, &QPushButton::clicked, this, &MainWindow::onCameraToggle);
+    connect(btnAbout, &QPushButton::clicked, this, &MainWindow::onAbout);
 
     // 画布
     _canvas = new CanvasWidget(central);
@@ -947,6 +950,19 @@ void MainWindow::onSettings()
         _settings = dlg.values();
         saveSettings();
     }
+}
+
+// 关于对话框：显示动态库版本 + 界面功能版本
+void MainWindow::onAbout()
+{
+    // 动态库版本：调用 cimbar_get_version() API
+    QString dllVer = QString::fromUtf8(cimbar_get_version());
+    // 界面功能版本：来自 QApplication::applicationVersion()（main.cpp 中设置的 1.2.0）
+    QString uiVer = QApplication::applicationVersion();
+
+    QString msg = QString("动态库版本 v%1\n界面功能版本 v%2")
+                      .arg(dllVer).arg(uiVer);
+    QMessageBox::information(this, QStringLiteral("关于 看穿"), msg);
 }
 
 // ===== 停止全部 =====

@@ -1,5 +1,5 @@
 #!/bin/bash
-# cimbar 启动脚本
+# kanchuan 启动脚本
 # 设置环境变量确保绿色运行，.so 从同目录 lib/ 加载
 # 用法：./run.sh
 
@@ -46,4 +46,4 @@ export LIBGL_ALWAYS_SOFTWARE=1
 mkdir -p config
 
 # 启动
-exec ./cimbar_gui "$@"
+exec ./kanchuan "$@"

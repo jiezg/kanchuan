@@ -25,17 +25,17 @@ set(GUI_RESOURCES
     resources.qrc
 )
 
-add_executable(cimbar_gui ${GUI_SOURCES} ${GUI_HEADERS} ${GUI_RESOURCES})
+add_executable(kanchuan ${GUI_SOURCES} ${GUI_HEADERS} ${GUI_RESOURCES})
 
 # 包含 cimbar_dll 头文件目录（cimbar_api.h 用 #include "cimbar_dll.h"）
 # cimbar_dll.h 位于 kanchuan/cimbar_dll/（跨平台共享代码，从原项目 src/lib/ 外移）
 # gui_qt 位于 <root>/linux/gui_qt/，相对路径推算 kanchuan 根目录
 get_filename_component(KANCHUAN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-target_include_directories(cimbar_gui PRIVATE
+target_include_directories(kanchuan PRIVATE
     ${KANCHUAN_ROOT}/cimbar_dll
 )
 
-# 链接：cimbar_gui 仅链接 cimbar_dll(动态 .so) + Qt5 + 系统库
+# 链接：kanchuan 仅链接 cimbar_dll(动态 .so) + Qt5 + 系统库
 # libcimbar 子库已静态编入 .so，无需重复链接
 # Qt5 静态库的内置依赖（来自 .prl 文件）：qtpcre2/qtlibpng/qtharfbuzz + librt(clock_gettime)
 # 用 find_library 查找 Qt5 内置第三方库（link_directories 在某些情况下不生效）
@@ -57,7 +57,7 @@ find_library(QT_EVENT_DISPATCHER_SUPPORT_LIB Qt5EventDispatcherSupport PATHS ${C
 find_library(QT_FONT_DATABASE_SUPPORT_LIB Qt5FontDatabaseSupport PATHS ${CMAKE_PREFIX_PATH}/lib /opt/qt5/lib NO_DEFAULT_PATH)
 find_library(XCB_STATIC_LIB xcb-static PATHS ${CMAKE_PREFIX_PATH}/lib /opt/qt5/lib NO_DEFAULT_PATH)
 
-target_link_libraries(cimbar_gui
+target_link_libraries(kanchuan
     ${QT_QXCB_PLUGIN}
     ${QT_QOFFSCREEN_PLUGIN}
     ${QT_QICO_PLUGIN}
@@ -75,16 +75,16 @@ target_link_libraries(cimbar_gui
     -lfontconfig -lfreetype -lpthread -ldl -lrt -lm
 )
 # 设置 .so 运行时搜索路径（相对路径 $ORIGIN/lib，绿色部署）
-set_target_properties(cimbar_gui PROPERTIES
+set_target_properties(kanchuan PROPERTIES
     BUILD_RPATH "\$ORIGIN/lib"
     INSTALL_RPATH "\$ORIGIN/lib"
 )
 
 # 静态链接 libstdc++/libgcc，仅动态依赖 glibc 2.12
-target_link_options(cimbar_gui PRIVATE
+target_link_options(kanchuan PRIVATE
     -static-libstdc++
     -static-libgcc
 )
 
 # 安装到 dist（BUILD_LINUX_SO 时同时安装 bin + lib）
-install(TARGETS cimbar_gui RUNTIME DESTINATION bin)
+install(TARGETS kanchuan RUNTIME DESTINATION bin)

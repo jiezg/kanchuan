@@ -59,6 +59,10 @@ var _cam_get_width = dll.api("cimbar_cam_get_width","int()");
 var _cam_get_height = dll.api("cimbar_cam_get_height","int()");
 /*}}*/
 
+/*版本 API 声明{{*/
+var _get_version = dll.api("cimbar_get_version","str()");
+/*}}*/
+
 /*编码模式常量{{*/
 MODE_4C = 4;
 MODE_BU = 66;
@@ -364,6 +368,10 @@ camGetWidth = function(){
 
 camGetHeight = function(){
 	return _cam_get_height();
+};
+
+getVersion = function(){
+	return _get_version();
 };
 
 /**intellisense()

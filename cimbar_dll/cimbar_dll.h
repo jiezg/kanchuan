@@ -263,6 +263,11 @@ CIMBAR_API int cimbar_cam_get_width();
  */
 CIMBAR_API int cimbar_cam_get_height();
 
+/* Get the DLL/SO version string.
+ * Returns: version string like "1.0.0" (static, no need to free)
+ */
+CIMBAR_API const char* cimbar_get_version();
+
 #ifdef __cplusplus
 }
 #endif

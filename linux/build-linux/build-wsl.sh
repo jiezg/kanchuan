@@ -24,6 +24,8 @@ BUILD_DIR=${HOME}/cimbar-build
 OUT_DIR=${KANCHUAN_ROOT}/linux/dist
 OPENCV_VER=4.5.5
 QT_VER=5.9.9
+# 项目版本号（与 CHANGELOG.md 保持一致，用于打包命名）
+KANCHUAN_VERSION=1.2.0
 JOBS=$(nproc)
 
 # 下载源：优先 ghfast 镜像（可用性最高），回退官方源
@@ -151,13 +153,15 @@ cmake ${SRC_DIR} \
 # 仅构建移植需要的 target：cimbar_dll（.so）+ cimbar_gui（Qt GUI）
 # 跳过原项目的 exe 和 test（依赖 GLFW 等，移植环境无需）
 # -B 强制重新编译：WSL2 访问 /mnt/c 时文件时间戳精度不足，make 增量编译可能漏判源码变更
-make -B -j${JOBS} cimbar_dll cimbar_gui
+make -B -j${JOBS} cimbar_dll kanchuan
 
 # 找到产物
-GUI_BIN=$(find . -name "cimbar_gui" -type f | head -n 1)
-SO_BIN=$(find . -name "libcimbar_dll.so" -type f | head -n 1)
+# 注意：构建目录中可能残留旧版 cimbar_dll target 的 SO（在 build/src/lib/cimbar_dll/ 下），
+# 必须精确指定 build/cimbar_dll/ 路径，避免 find 取到旧版（缺少 cimbar_get_version 等新增符号）
+GUI_BIN=$(find ./build/gui_qt -name "kanchuan" -type f | head -n 1)
+SO_BIN=$(find ./build/cimbar_dll -name "libcimbar_dll.so" -type f | head -n 1)
 if [ -z "${GUI_BIN}" ] || [ -z "${SO_BIN}" ]; then
-    echo "ERROR: cimbar_gui or libcimbar_dll.so not found!"
+    echo "ERROR: kanchuan or libcimbar_dll.so not found!"
     echo "  GUI: ${GUI_BIN:-<missing>}"
     echo "  SO:  ${SO_BIN:-<missing>}"
     exit 1
@@ -170,25 +174,25 @@ echo "  SO:  ${SO_BIN}"
 echo "===== [4/4] Strip + verify + package ====="
 
 # 打包目录结构（含 lib/ 子目录存放 .so）
-PKG_DIR=${OUT_DIR}/cimbar-linux-x86_64
+PKG_DIR=${OUT_DIR}/kanchuan-linux-x86_64-v${KANCHUAN_VERSION}
 rm -rf ${PKG_DIR}
 mkdir -p ${PKG_DIR}/lib
 
 # strip 调试符号（减小体积）
-cp ${GUI_BIN} ${PKG_DIR}/cimbar_gui
+cp ${GUI_BIN} ${PKG_DIR}/kanchuan
 cp ${SO_BIN} ${PKG_DIR}/lib/libcimbar_dll.so
-strip ${PKG_DIR}/cimbar_gui
+strip ${PKG_DIR}/kanchuan
 strip ${PKG_DIR}/lib/libcimbar_dll.so
 
-echo "--- ldd cimbar_gui (应仅依赖 glibc 2.12 / libX11 / libcimbar_dll.so) ---"
-ldd ${PKG_DIR}/cimbar_gui || true
+echo "--- ldd kanchuan (应仅依赖 glibc 2.12 / libX11 / libcimbar_dll.so) ---"
+ldd ${PKG_DIR}/kanchuan || true
 
 echo "--- ldd libcimbar_dll.so (应仅依赖 glibc 2.12 / libv4l 等系统库) ---"
 ldd ${PKG_DIR}/lib/libcimbar_dll.so || true
 
 echo "--- GLIBC 符号版本检查（最大应为 GLIBC_2.12）---"
-echo "[cimbar_gui]"
-objdump -T ${PKG_DIR}/cimbar_gui 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V -u | tail -n 5
+echo "[kanchuan]"
+objdump -T ${PKG_DIR}/kanchuan 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V -u | tail -n 5
 echo "[libcimbar_dll.so]"
 objdump -T ${PKG_DIR}/lib/libcimbar_dll.so 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V -u | tail -n 5
 
@@ -202,13 +206,13 @@ fi
 
 # 生成 tar.gz
 cd ${OUT_DIR}
-tar czf cimbar-linux-x86_64.tar.gz cimbar-linux-x86_64/
+tar czf kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz kanchuan-linux-x86_64-v${KANCHUAN_VERSION}/
 echo "===== 构建完成 ====="
-echo "产物: ${OUT_DIR}/cimbar-linux-x86_64.tar.gz"
-echo "解压后运行: tar xzf cimbar-linux-x86_64.tar.gz && cd cimbar-linux-x86_64 && ./run.sh"
-ls -lh ${OUT_DIR}/cimbar-linux-x86_64.tar.gz
+echo "产物: ${OUT_DIR}/kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz"
+echo "解压后运行: tar xzf kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz && cd kanchuan-linux-x86_64-v${KANCHUAN_VERSION} && ./run.sh"
+ls -lh ${OUT_DIR}/kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz
 
 # 可选：复制到 Windows 侧便于取用（OUT_DIR 已在项目内，此步可省）
 echo ""
-echo "产物已在项目内: ${OUT_DIR}/cimbar-linux-x86_64.tar.gz"
-echo "Windows 侧可直接访问: C:\\Projects\\kanchuan\\linux\\dist\\cimbar-linux-x86_64.tar.gz"
+echo "产物已在项目内: ${OUT_DIR}/kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz"
+echo "Windows 侧可直接访问: C:\\Projects\\kanchuan\\linux\\dist\\kanchuan-linux-x86_64-v${KANCHUAN_VERSION}.tar.gz"

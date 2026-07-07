@@ -17,8 +17,9 @@ Q_IMPORT_PLUGIN(QICOPlugin)
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
-    app.setApplicationName("cimbar");
-    app.setOrganizationName("cimbar");
+    app.setApplicationName("kanchuan");
+    app.setOrganizationName("kanchuan");
+    app.setApplicationVersion("1.2.0");  // 界面功能版本，与 CHANGELOG.md 保持一致
     // 设置窗口图标（从 Qt 资源系统加载，嵌入可执行文件，绿色部署）
     app.setWindowIcon(QIcon(":/icon.ico"));
 
@@ -31,8 +32,8 @@ int main(int argc, char* argv[])
     w.raise();
     w.activateWindow();
 
-    qDebug("cimbar_gui: entering event loop...");
+    qDebug("kanchuan: entering event loop...");
     int ret = app.exec();
-    qDebug("cimbar_gui: event loop exited with code %d", ret);
+    qDebug("kanchuan: event loop exited with code %d", ret);
     return ret;
 }

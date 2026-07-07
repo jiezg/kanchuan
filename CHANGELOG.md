@@ -6,12 +6,18 @@
 
 ### Added
 
-- Linux 跨平台支持：Qt 5.9.9 静态链接 GUI（MainWindow/CanvasWidget/SettingsDialog），产物 libcimbar_dll.so + cimbar_gui
+- Linux 跨平台支持：Qt 5.9.9 静态链接 GUI（MainWindow/CanvasWidget/SettingsDialog），产物 libcimbar_dll.so + kanchuan
 - 跨平台 C ABI 层：cimbar_dll/ 目录统一 Windows/Linux DLL/SO 导出接口，CIMBAR_API 符号可见性标注
 - WSL2 构建脚本：build-wsl.sh 支持 OpenCV/Qt5 静态编译 + /opt 持久化符号链接
 - Windows MinGW 构建脚本：build-mingw.bat
 - 原汁原味化迁移：libcimbar-0.6.5 保持上游 v0.6.5 原貌，通过 kanchuan_ext.cmake 扩展点接入移植代码
 - ScreenShot_linux.png：Linux 版截图
+- 双平台"关于"对话框：Windows 齿轮菜单 + Linux 关于按钮，显示动态库版本 + 界面功能版本
+- cimbar_get_version() API：DLL/SO 版本号接口（返回 "1.0.0"），供界面读取
+- 程序名统一：中文"看穿"，英文"kanchuan"，Linux GUI target 从 cimbar_gui 改名 kanchuan
+- 构建物命名规范：kanchuan-windows-vX.X.X.zip / kanchuan-linux-x86_64-vX.X.X.tar.gz
+- Windows build-mingw.bat 新增 zip 打包步骤（PowerShell Compress-Archive）
+- aardio FileVersion/ProductVersion 升至 1.2.0
 
 ### Changed
 
@@ -28,6 +34,8 @@
 - C7: Linux .so 符号可见性不一致（全部 32 个 extern "C" 函数补全 CIMBAR_API）
 - build-mingw.bat 路径推导修复（%dp0 替代相对路径）
 - build-wsl.sh 增量编译修复（make -B 避免 WSL2 时间戳精度问题）
+- Linux SO 符号缺失：原项目全局 LTO 导致 cimbar_get_version 等新增导出函数被优化移除，cimbar_dll target 禁用 LTO
+- build-wsl.sh find 路径：精确指定 build/cimbar_dll/ 和 build/gui_qt/，避免取到旧版残留 SO
 
 ## [1.1.0] - 2026-06-30
 

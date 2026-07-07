@@ -1302,4 +1302,10 @@ CIMBAR_API int cimbar_cam_get_height()
 	return camera::camHeight;
 }
 
+// DLL/SO 版本号（独立于项目版本，供界面读取显示）
+CIMBAR_API const char* cimbar_get_version()
+{
+    return "1.0.0";
+}
+
 } // extern "C"

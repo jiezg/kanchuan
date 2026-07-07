@@ -1,4 +1,4 @@
-cimbar 看穿 - 国产 Linux 离线版
+kanchuan 看穿 - 国产 Linux 离线版
 =================================
 
 【版本】
@@ -20,8 +20,8 @@ cimbar 看穿 - 国产 Linux 离线版
   无需安装任何额外软件包，解压即用。
 
 【安装】
-  tar xzf cimbar-linux-x86_64.tar.gz
-  cd cimbar-linux-x86_64
+  tar xzf kanchuan-linux-x86_64-v1.2.0.tar.gz
+  cd kanchuan-linux-x86_64-v1.2.0
   ./run.sh
 
 【功能说明】
@@ -69,18 +69,18 @@ cimbar 看穿 - 国产 Linux 离线版
   - 离线环境无字体抗锯齿（依赖系统 fontconfig）
 
 【交付物结构】
-  cimbar-linux-x86_64/
-  ├── cimbar_gui              # 可执行文件（静态链接 Qt5，动态链接 .so）
+  kanchuan-linux-x86_64-v1.2.0/
+  ├── kanchuan                # 可执行文件（静态链接 Qt5，动态链接 .so）
   ├── lib/
   │   └── libcimbar_dll.so    # cimbar 核心共享库（含 OpenCV + libcimbar 子库）
   ├── run.sh                  # 启动脚本（设置 LD_LIBRARY_PATH）
   └── README-linux.txt        # 使用说明
 
 【故障排查】
-  - 无法启动：检查 ldd ./cimbar_gui 输出，确认 libcimbar_dll.so 能找到
-    ldd ./cimbar_gui | grep cimbar  # 应显示 => ./lib/libcimbar_dll.so
+  - 无法启动：检查 ldd ./kanchuan 输出，确认 libcimbar_dll.so 能找到
+    ldd ./kanchuan | grep cimbar  # 应显示 => ./lib/libcimbar_dll.so
   - .so 找不到：检查 lib/ 目录是否存在 libcimbar_dll.so，或手动设置
-    export LD_LIBRARY_PATH=/完整路径/cimbar-linux-x86_64/lib:$LD_LIBRARY_PATH
+    export LD_LIBRARY_PATH=/完整路径/kanchuan-linux-x86_64-v1.2.0/lib:$LD_LIBRARY_PATH
   - 摄像头打不开：检查 /dev/video0 权限，尝试 chmod 666 /dev/video0
   - 显示异常：export QT_QPA_PLATFORM=offscreen 测试无 X11 模式
   - 解码失败：调整摄像头对焦和距离，确保锚点清晰可见（绿色）
@@ -90,8 +90,8 @@ cimbar 看穿 - 国产 Linux 离线版
   构建脚本：linux/build-linux/build-wsl.sh
   构建目录：WSL2 原生 $HOME/cimbar-build（cimbar 增量构建缓存，原生文件系统性能最佳）
   依赖持久化：OpenCV/Qt5 安装于 C:\WSL\CentOS6\opt\，WSL2 内 /opt/ 通过符号链接访问，重装不丢
-  产物输出：linux/dist/（cimbar_gui + libcimbar_dll.so + tar.gz 打包）
-  链接方式：libcimbar_dll.so（动态）+ cimbar_gui（静态链接 Qt5，动态链接 .so）
+  产物输出：linux/dist/（kanchuan + libcimbar_dll.so + tar.gz 打包）
+  链接方式：libcimbar_dll.so（动态）+ kanchuan（静态链接 Qt5，动态链接 .so）
   glibc 兼容：2.12（objdump -T 验证最大 GLIBC_2.12）
 
   步骤一：启用 WSL2（Windows 端，一次性）
@@ -170,11 +170,11 @@ cimbar 看穿 - 国产 Linux 离线版
   步骤六：取回产物
     # 构建完成后，产物直接输出到项目内 linux/dist/
     # Windows 侧可直接访问：
-    #   C:\Projects\kanchuan\linux\dist\cimbar-linux-x86_64.tar.gz
-    #   C:\Projects\kanchuan\linux\dist\cimbar-linux-x86_64\  (解压目录)
+    #   C:\Projects\kanchuan\linux\dist\kanchuan-linux-x86_64-v1.2.0.tar.gz
+    #   C:\Projects\kanchuan\linux\dist\kanchuan-linux-x86_64-v1.2.0\  (解压目录)
 
   GLIBC 兼容性验证（在目标麒麟机器上）：
-    for f in cimbar_gui lib/libcimbar_dll.so; do
+    for f in kanchuan lib/libcimbar_dll.so; do
         echo "=== $f ==="
         objdump -T "$f" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -V -u | tail -n 3
     done

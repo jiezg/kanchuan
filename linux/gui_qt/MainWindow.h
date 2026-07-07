@@ -36,6 +36,7 @@ private slots:
     void onDecodeImage();       // 打开图像文件解码
     void onCameraToggle();      // 摄像头开/关
     void onSettings();          // 设置对话框
+    void onAbout();             // 关于对话框
     void onEncodeTick();        // 编码定时器回调
     void onDecodeTick();        // 解码定时器回调（摄像头）
 
