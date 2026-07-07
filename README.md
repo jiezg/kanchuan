@@ -1,6 +1,6 @@
 # 看穿 (KanChuan)
 
-基于 [libcimbar](https://github.com/sz3/libcimbar) 的 Windows 移植版，使用 [aardio](https://www.aardio.com/) 开发 GUI 界面。
+基于 [libcimbar](https://github.com/sz3/libcimbar) 的 桌面程序移植（运行于Windows和Linux）。
 
 将文件编码为动态彩色二维码图像序列，通过摄像头实时解码还原文件，实现"看穿屏幕"的文件传输。
 
@@ -22,7 +22,7 @@
 2. **截图编码**：点击"划区截图"，框选屏幕区域进行编码。
 3. **图像解码**：点击"图像解码"，启动摄像头。将摄像头对准另一台设备上播放的 cimbar 动态图像，四角锚点变绿表示对齐成功(双击画布切换左右镜像，方便前置摄像头用户)，解码完成后保存文件。
    - 大文件分块解码，自动识别 manifest，收到每个 chunk 即时保存，全部完成后合并
-4. **手机解码**：android手机端使用 [CFC](https://github.com/sz3/cfc/releases) 扫描解码。将手机摄像头对准彩色图形矩阵条形码即可。ios手机端目前可使用libcimbar网页版本re.cimbar.org。
+4. **手机解码**：android手机端使用 [CFC](https://github.com/sz3/cfc/releases) 扫描解码。将手机摄像头对准彩色图形矩阵条形码即可。iOS手机端目前可使用libcimbar网页版本re.cimbar.org。
 5. **参数设置**：点击"设置"按钮调整帧率、冗余倍数、chunk 大小等参数。
 
 ## 注意事项
@@ -35,10 +35,10 @@
 
 | 项目 | Windows | Linux |
 |------|---------|-------|
-| 编译器 | MinGW32 (GCC) | devtoolset-8 (GCC 8.3.1) |
-| GUI 框架 | aardio | Qt 5.9.9（静态链接） |
+| 编译器 | MinGW32 (GCC) | devtoolset-8 (GCC) |
+| GUI 框架 | aardio 42 | Qt 5.9.9 |
 | OpenCV | 4.12.0（静态链接） | 4.5.5（静态链接） |
-| 产物 | cimbar_dll.dll (32位) | libcimbar_dll.so + cimbar_gui |
+| 产物 | cimbar_dll.dll (32位) + gui | libcimbar_dll.so + gui |
 | glibc 兼容 | N/A | 2.12 |
 | 摄像头 | Windows Media Foundation | V4L2 |
 
