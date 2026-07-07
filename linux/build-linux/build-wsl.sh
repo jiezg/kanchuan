@@ -199,10 +199,6 @@ objdump -T ${PKG_DIR}/lib/libcimbar_dll.so 2>/dev/null | grep -oE 'GLIBC_[0-9.]+
 # 复制启动脚本和说明
 cp ${KANCHUAN_ROOT}/linux/build-linux/run.sh ${PKG_DIR}/
 cp ${KANCHUAN_ROOT}/linux/build-linux/README-linux.txt ${PKG_DIR}/
-# 拷贝图标（若有）
-if [ -f ${KANCHUAN_ROOT}/res/icon.ico ]; then
-    cp ${KANCHUAN_ROOT}/res/icon.ico ${PKG_DIR}/icon.ico
-fi
 
 # 生成 tar.gz
 cd ${OUT_DIR}

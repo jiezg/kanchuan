@@ -93,17 +93,15 @@ if not exist "%OUT_DIR%\libwinpthread-1.dll" (
 
 REM ===== 打包 zip =====
 echo [4/4] Packaging...
-if not exist %PKG_DIR% mkdir %PKG_DIR%
-copy /Y %OUT_DIR%\cimbar_dll.dll %PKG_DIR%\ >nul
+if not exist %PKG_DIR%\dll mkdir %PKG_DIR%\dll
+copy /Y %OUT_DIR%\cimbar_dll.dll %PKG_DIR%\dll\ >nul
 if exist "%OUT_DIR%\libwinpthread-1.dll" (
-    copy /Y "%OUT_DIR%\libwinpthread-1.dll" %PKG_DIR%\ >nul
+    copy /Y "%OUT_DIR%\libwinpthread-1.dll" %PKG_DIR%\dll\ >nul
 )
 REM 复制 aardio 发布产物（若用户已手动发布 看穿.exe）
 if exist %KANCHUAN_ROOT%\windows\dist\看穿.exe (
     copy /Y %KANCHUAN_ROOT%\windows\dist\看穿.exe %PKG_DIR%\ >nul
 )
-REM 复制图标
-if exist %KANCHUAN_ROOT%\res\icon.ico copy /Y %KANCHUAN_ROOT%\res\icon.ico %PKG_DIR%\ >nul
 
 REM 用 PowerShell 生成 zip（Windows 10+ 内置，无需 7z）
 powershell -Command "Compress-Archive -Path '%PKG_DIR%\*' -DestinationPath '%~dp0..\dist\%ZIP_NAME%' -Force"
