@@ -24,6 +24,7 @@
 - 目录结构调整：aardio 源码（main.aardio/default.aproj/dll/lib）从根目录移至 windows/ 下
 - README.md 更新：新增 Linux 构建配置表、双平台用法说明
 - DLL 日志精简：逐帧高频日志改为 DLL_LOG_VERBOSE 宏，默认不输出（-DCIMBAR_DLL_VERBOSE_LOG=ON 恢复）
+- libcimbar 上游升级 v0.6.5 → v0.6.7：含 zstd 解压崩溃修复、wirehair LTO 官方修复、bitbuffer 性能优化
 
 ### Fixed
 
