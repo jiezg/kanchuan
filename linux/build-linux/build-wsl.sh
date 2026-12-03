@@ -16,7 +16,7 @@ set -e
 # kanchuan 项目根目录（WSL2 挂载的 Windows 路径）
 KANCHUAN_ROOT=/mnt/c/Projects/kanchuan
 # 源码目录（原项目 libcimbar）
-SRC_DIR=${KANCHUAN_ROOT}/libcimbar-0.6.7
+SRC_DIR=${KANCHUAN_ROOT}/libcimbar-0.6.9
 # 构建目录（OpenCV/Qt 源码缓存 + cimbar 构建）
 # 使用 WSL2 原生文件系统（$HOME）以获得最佳 I/O 性能，/mnt/c 跨文件系统会慢 10 倍以上
 BUILD_DIR=${HOME}/cimbar-build

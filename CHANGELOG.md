@@ -2,6 +2,13 @@
 
 本文件记录看穿 (KanChuan) 的版本变更历史。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [Unreleased]
+
+### Changed
+
+- libcimbar 上游升级 v0.6.7 → v0.6.9：含小数据编码修复（#192）、zstd 解压炸弹 / tarbomb 防御（#194）、fountain 解码纵深防御（#185，chunkSize 下限钳制 + 帧/元数据校验）；API/ABI 无变化，DLL/SO 即插即用
+- aardio 兼容性核查：确认未使用废弃 API（thread.waitOne）与受影响路径规则（单个 `~`），升级 aardio 无破坏性；建议用最新 aardio 重新发布 exe 以享受 win.timer 等运行时优化
+
 ## [1.2.0] - 2026-07-03
 
 ### Added

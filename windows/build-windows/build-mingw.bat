@@ -14,7 +14,7 @@ setlocal enabledelayedexpansion
 REM ===== 配置 =====
 REM 用 %~dp0（脚本所在目录，带尾随\）推导项目根，避免 cd 后相对路径失效
 set KANCHUAN_ROOT=%~dp0..\..
-set SRC_DIR=%KANCHUAN_ROOT%\libcimbar-0.6.7
+set SRC_DIR=%KANCHUAN_ROOT%\libcimbar-0.6.9
 set OPENCV_DIR=%KANCHUAN_ROOT%\opencv-dist
 set BUILD_DIR=build-mingw32
 set OUT_DIR=%~dp0..\build-dll
